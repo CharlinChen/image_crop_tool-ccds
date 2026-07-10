@@ -4,6 +4,8 @@
 
 Open a folder, preview images with pan & zoom, select square regions, and crop them to standard sizes — all in your browser. Built with Flask + Canvas, zero frontend dependencies.
 
+![Screenshot](webui.png)
+
 ![](https://img.shields.io/badge/python-3.12+-blue)
 ![](https://img.shields.io/badge/license-MIT-green)
 

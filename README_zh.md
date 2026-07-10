@@ -4,6 +4,8 @@
 
 打开文件夹 → 浏览缩略图 → 缩放平移预览 → 框选正方形区域 → 裁剪输出标准尺寸。Flask + Canvas，零前端依赖。
 
+![截图](webui.png)
+
 ![](https://img.shields.io/badge/python-3.12+-blue)
 ![](https://img.shields.io/badge/license-MIT-green)
 
