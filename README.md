@@ -1,5 +1,7 @@
 # SD Image Tool
 
+[![中文](https://img.shields.io/badge/中文-README-blue)](README_zh.md)
+
 > Browser-based image crop tool for Stable Diffusion workflows.
 
 Open a folder, preview images with pan & zoom, select square regions, and crop them to standard sizes — all in your browser. Built with Flask + Canvas, zero frontend dependencies.

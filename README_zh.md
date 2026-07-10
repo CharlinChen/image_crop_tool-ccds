@@ -1,5 +1,7 @@
 # SD Image Tool
 
+[![English](https://img.shields.io/badge/English-README-blue)](README.md)
+
 > 面向 Stable Diffusion 工作流的浏览器端图片裁剪工具。
 
 打开文件夹 → 浏览缩略图 → 缩放平移预览 → 框选正方形区域 → 裁剪输出标准尺寸。Flask + Canvas，零前端依赖。
