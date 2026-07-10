@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SD Image Tool</title>
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   Reset & Base
+   ═══════════════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+    height: 100vh; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-size: 14px; color: #e0e0e0;
+    background: #0f0f23;
+}
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+
+/* ═══════════════════════════════════════════════════════════════
+   Layout
+   ═══════════════════════════════════════════════════════════════ */
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+/* ── Toolbar ── */
+#toolbar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 14px;
+    background: #16163a; border-bottom: 1px solid #2a2a5a;
+    flex-shrink: 0; flex-wrap: wrap;
+}
+#toolbar label { font-size: 13px; font-weight: 600; color: #b0b0d0; white-space: nowrap; }
+#toolbar input[type="text"] {
+    background: #0f0f23; color: #e0e0e0; border: 1px solid #3a3a6a;
+    padding: 6px 10px; border-radius: 6px; font-size: 13px;
+    outline: none; width: 240px;
+}
+#toolbar input[type="text"]:focus { border-color: #4a9eff; }
+#toolbar input[type="range"] { width: 110px; accent-color: #4a9eff; }
+#toolbar select {
+    background: #0f0f23; color: #e0e0e0; border: 1px solid #3a3a6a;
+    padding: 5px 8px; border-radius: 6px; font-size: 13px; outline: none;
+}
+#toolbar input[type="number"] {
+    background: #0f0f23; color: #e0e0e0; border: 1px solid #3a3a6a;
+    padding: 5px 8px; border-radius: 6px; font-size: 13px; width: 75px;
+}
+#toolbar input[type="number"]:focus { border-color: #4a9eff; }
+
+.btn {
+    padding: 6px 12px; border: 1px solid #3a3a6a; border-radius: 6px;
+    background: #1e1e4a; color: #e0e0e0; cursor: pointer;
+    font-size: 13px; white-space: nowrap;
+    transition: background 0.15s, border-color 0.15s;
+}
+.btn:hover { background: #2a2a6a; border-color: #4a9eff; }
+.btn.primary { background: #4a9eff; border-color: #4a9eff; color: #fff; }
+.btn.primary:hover { background: #5ab0ff; }
+#btn-lang {
+    margin-left: auto; min-width: 36px; padding: 6px 0;
+    font-size: 13px; text-align: center; line-height: 1;
+    background: transparent; border-color: transparent; opacity: 0.6;
+}
+#btn-lang:hover { opacity: 1; border-color: #3a3a6a; }
+
+/* ── Main Content ── */
+#main { display: flex; flex: 1; min-height: 0; }
+
+/* ── Sidebar ── */
+#sidebar {
+    width: 260px; min-width: 260px;
+    display: flex; flex-direction: column;
+    background: #12123a; border-right: 1px solid #2a2a5a;
+}
+#sidebar-header {
+    padding: 10px 14px; font-size: 12px; color: #888;
+    border-bottom: 1px solid #2a2a5a; flex-shrink: 0;
+}
+#image-list { flex: 1; overflow-y: auto; padding: 4px; }
+.img-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 8px; cursor: pointer; border-radius: 4px;
+    transition: background 0.1s;
+}
+.img-item:hover { background: #1e1e4a; }
+.img-item.active { background: #2a3a6a; }
+.img-item .thumb {
+    width: 60px; height: 45px; object-fit: cover;
+    border-radius: 3px; flex-shrink: 0; background: #1a1a2e;
+}
+.img-item .info { overflow: hidden; }
+.img-item .info .fname {
+    font-size: 12px; color: #ccc; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ── Canvas Area ── */
+#canvas-wrap {
+    flex: 1; position: relative; overflow: hidden; background: #1a1a2e;
+}
+#canvas-wrap canvas { display: block; }
+#placeholder {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    text-align: center; color: #555; pointer-events: none;
+}
+#placeholder .icon { font-size: 48px; margin-bottom: 12px; }
+#placeholder .hint { font-size: 12px; color: #444; margin-top: 8px; }
+
+/* ── Toast ── */
+#toast {
+    position: fixed; bottom: 52px; left: 50%; transform: translateX(-50%);
+    padding: 8px 24px; border-radius: 8px; font-size: 13px;
+    color: #fff; z-index: 999; pointer-events: none;
+    opacity: 0; transition: opacity 0.3s;
+}
+#toast.show { opacity: 1; }
+
+/* ── Status Bar ── */
+#statusbar {
+    display: flex; align-items: center; gap: 20px;
+    padding: 4px 16px; font-size: 12px; color: #888;
+    background: #16163a; border-top: 1px solid #2a2a5a;
+    flex-shrink: 0;
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ═══════════════ Toolbar ═══════════════ -->
+<div id="toolbar">
+    <label id="label-folder">📁 图片文件夹</label>
+    <input type="text" id="folder-path" placeholder="粘贴路径后回车加载…">
+    <button class="btn" id="btn-browse">浏览</button>
+
+    <label id="label-output" style="margin-left:4px">📂 输出文件夹</label>
+    <input type="text" id="output-path" placeholder="输入输出文件夹路径…">
+    <button class="btn" id="btn-browse-out">浏览</button>
+
+    <button class="btn primary" id="btn-load">加载</button>
+
+    <label id="label-selection" style="margin-left:4px">选区</label>
+    <input type="range" id="square-size" min="100" max="800" value="300" step="10">
+    <span id="size-val" style="font-size:13px;color:#b0b0d0;min-width:50px;">300px</span>
+
+    <label id="label-mode" style="margin-left:4px">模式</label>
+    <select id="crop-mode">
+        <option id="mode-scale" value="scale">缩放裁剪 (→1024)</option>
+        <option id="mode-raw" value="raw">原始像素 (不缩放)</option>
+    </select>
+    <input type="number" id="target-size" value="1024" min="64" max="4096" step="64" style="display:none;">
+
+    <label id="label-zoom" style="margin-left:4px">缩放</label>
+    <input type="text" id="zoom-input" value="100" style="width:55px;text-align:center;">
+    <span style="font-size:13px;color:#b0b0d0;">%</span>
+
+    <button class="btn" id="btn-lang" title="Switch language">EN</button>
+</div>
+
+<!-- ═══════════════ Main ═══════════════ -->
+<div id="main">
+    <div id="sidebar">
+        <div id="sidebar-header">图片列表</div>
+        <div id="image-list"></div>
+    </div>
+
+    <div id="canvas-wrap">
+        <canvas id="canvas"></canvas>
+        <div id="placeholder">
+            <div class="icon">🖼️</div>
+            <div id="placeholder-title">输入文件夹路径，点击「加载」</div>
+            <div class="hint" id="placeholder-hint">左键拖拽平移 | 滚轮缩放 | 右键裁剪</div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════ Status Bar ═══════════════ -->
+<div id="statusbar">
+    <span id="status-zoom">缩放: -</span>
+    <span id="status-coords"></span>
+    <span id="status-crop" style="margin-left:auto"></span>
+</div>
+
+<div id="toast"></div>
+
+</div><!-- /#app -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// i18n
+// ═══════════════════════════════════════════════════════════════
+const I18N = {
+    zh: {
+        'label-folder': '📁 图片文件夹',
+        'placeholder-folder': '粘贴路径后回车加载…',
+        'btn-browse': '浏览',
+        'label-output': '📂 输出文件夹',
+        'placeholder-output': '输入输出文件夹路径…',
+        'btn-browse-out': '浏览',
+        'btn-load': '加载',
+        'label-selection': '选区',
+        'label-mode': '模式',
+        'mode-scale': '缩放裁剪 (→1024)',
+        'mode-raw': '原始像素 (不缩放)',
+        'label-zoom': '缩放',
+        'sidebar-header': '图片列表',
+        'placeholder-title': '输入文件夹路径，点击「加载」',
+        'placeholder-hint': '左键拖拽平移 | 滚轮缩放 | 右键裁剪',
+        'status-zoom': '缩放',
+        'status-selection': '选区',
+        'status-coords': '坐标',
+        'status-saved': '已保存',
+        'toast-set-output': '请先设置输出文件夹',
+        'toast-saved': '✅ 已保存: ',
+        'toast-crop-fail': '裁切失败',
+        'toast-crop-error': '❌ 请求失败',
+        'toast-img-fail': '图片加载失败: ',
+        'toast-browse-fail': '无法打开文件夹对话框',
+        'toast-enter-folder': '请输入文件夹路径',
+        'toast-load-fail': '加载失败: ',
+        'no-images': '未找到支持的图片',
+        'img-load-fail': '图片加载失败',
+        'locked': '锁定',
+        'img-list-count': '图片列表',
+    },
+    en: {
+        'label-folder': '📁 Image Folder',
+        'placeholder-folder': 'Paste path, press Enter…',
+        'btn-browse': 'Browse',
+        'label-output': '📂 Output Folder',
+        'placeholder-output': 'Enter output folder path…',
+        'btn-browse-out': 'Browse',
+        'btn-load': 'Load',
+        'label-selection': 'Selection',
+        'label-mode': 'Mode',
+        'mode-scale': 'Scale Crop (→1024)',
+        'mode-raw': 'Raw Pixels (no resize)',
+        'label-zoom': 'Zoom',
+        'sidebar-header': 'Images',
+        'placeholder-title': 'Enter folder path and click Load',
+        'placeholder-hint': 'Left-drag pan | Scroll zoom | Right-click crop',
+        'status-zoom': 'Zoom',
+        'status-selection': 'Selection',
+        'status-coords': 'Coords',
+        'status-saved': 'Saved',
+        'toast-set-output': 'Please set output folder first',
+        'toast-saved': '✅ Saved: ',
+        'toast-crop-fail': 'Crop failed',
+        'toast-crop-error': '❌ Request failed',
+        'toast-img-fail': 'Image load failed: ',
+        'toast-browse-fail': 'Cannot open folder dialog',
+        'toast-enter-folder': 'Please enter a folder path',
+        'toast-load-fail': 'Load failed: ',
+        'no-images': 'No supported images found',
+        'img-load-fail': 'Image load failed',
+        'locked': 'Locked',
+        'img-list-count': 'Images',
+    }
+};
+
+let LANG = 'zh';
+
+function t(key) {
+    return (I18N[LANG] && I18N[LANG][key]) || (I18N['en'][key]) || key;
+}
+
+function setLang(lang) {
+    LANG = lang;
+    try { localStorage.setItem('sd-img-tool-lang', lang); } catch(e) {}
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.getElementById('btn-lang').textContent = lang === 'zh' ? 'EN' : '中';
+
+    // Use explicit ID-to-key mappings for reliability
+    const map = {
+        'label-folder': 'label-folder',
+        'label-output': 'label-output',
+        'label-selection': 'label-selection',
+        'label-mode': 'label-mode',
+        'label-zoom': 'label-zoom',
+        'btn-browse': 'btn-browse',
+        'btn-browse-out': 'btn-browse-out',
+        'btn-load': 'btn-load',
+        'sidebar-header': 'sidebar-header',
+        'mode-scale': 'mode-scale',
+        'mode-raw': 'mode-raw',
+        'placeholder-title': 'placeholder-title',
+        'placeholder-hint': 'placeholder-hint',
+    };
+    Object.entries(map).forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        if (el) {
+            if (el.tagName === 'OPTION') { el.textContent = t(key); }
+            else if (el.tagName === 'INPUT') { el.placeholder = t(key); }
+            else { el.textContent = t(key); }
+        }
+    });
+
+    // Placeholder elements (inputs with data-i18n-placeholder)
+    document.getElementById('folder-path').placeholder = t('placeholder-folder');
+    document.getElementById('output-path').placeholder = t('placeholder-output');
+
+    // Dynamic text
+    refreshUIText();
+}
+
+function refreshUIText() {
+    if (!image) {
+        document.getElementById('status-zoom').textContent = t('status-zoom') + ': -';
+    }
+    const ph = document.getElementById('placeholder');
+    if (ph && ph.style.display !== 'none') {
+        const titleEl = document.getElementById('placeholder-title');
+        const hintEl = document.getElementById('placeholder-hint');
+        if (titleEl) titleEl.textContent = t('placeholder-title');
+        if (hintEl) hintEl.textContent = t('placeholder-hint');
+    }
+    // Sidebar header count refresh (handled in loadFolder, but update if empty)
+    const sidebarHdr = document.getElementById('sidebar-header');
+    if (sidebarHdr && sidebarHdr.textContent.indexOf('(') === -1) {
+        sidebarHdr.textContent = t('sidebar-header');
+    }
+}
+
+// Lang toggle button
+document.getElementById('btn-lang').addEventListener('click', () => {
+    setLang(LANG === 'zh' ? 'en' : 'zh');
+    // Debug: verify click works
+    console.log('Lang toggled to:', LANG, 'btn-lang text:', document.getElementById('btn-lang').textContent);
+});
+
+// ═══════════════════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════════════════
+let image = null;
+let imgPath = '';
+let outFolder = '';
+let offsetX = 0, offsetY = 0;
+let zoom = 1;
+let mouseX = -999, mouseY = -999;
+let mouseInCanvas = false;
+let dragging = false;
+let dragStartX, dragStartY, dragStartOX, dragStartOY;
+let squareSize = 300;
+let cropMode = 'scale';
+let targetPixels = 1024;
+let animId;
+
+// ═══════════════════════════════════════════════════════════════
+// Canvas setup
+// ═══════════════════════════════════════════════════════════════
+const canvasWrap = document.getElementById('canvas-wrap');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+    const w = canvasWrap.clientWidth;
+    const h = canvasWrap.clientHeight;
+    if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Rendering
+// ═══════════════════════════════════════════════════════════════
+function render() {
+    resizeCanvas();
+    const W = canvas.width, H = canvas.height;
+
+    ctx.fillStyle = '#1a1a2e';
+    ctx.fillRect(0, 0, W, H);
+
+    if (image) {
+        const cs = 16;
+        ctx.fillStyle = '#1f1f35';
+        for (let y = 0; y < H; y += cs) {
+            for (let x = ((y / cs) % 2) * cs; x < W; x += cs * 2) {
+                ctx.fillRect(x, y, cs, cs);
+            }
+        }
+    }
+
+    if (!image) {
+        animId = requestAnimationFrame(render);
+        return;
+    }
+
+    ctx.save();
+    ctx.translate(offsetX, offsetY);
+    ctx.scale(zoom, zoom);
+    ctx.drawImage(image, 0, 0);
+    ctx.restore();
+
+    if (mouseInCanvas) {
+        const s = cropMode === 'raw' ? targetPixels * zoom : squareSize;
+        const hw = s / 2, hh = s / 2;
+
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.fillRect(0, 0, W, mouseY - hh);
+        ctx.fillRect(0, mouseY + hh, W, H - mouseY - hh);
+        ctx.fillRect(0, mouseY - hh, mouseX - hw, s);
+        ctx.fillRect(mouseX + hw, mouseY - hh, W - mouseX - hw, s);
+
+        ctx.strokeStyle = '#4a9eff';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 3]);
+        ctx.strokeRect(mouseX - hw, mouseY - hh, s, s);
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(mouseX, mouseY - 12); ctx.lineTo(mouseX, mouseY + 12);
+        ctx.moveTo(mouseX - 12, mouseY); ctx.lineTo(mouseX + 12, mouseY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#4a9eff';
+        ctx.beginPath();
+        ctx.arc(mouseX, mouseY, 3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Status bar
+    if (image) {
+        const zoomPct = Math.round(zoom * 100);
+        const cropPx = cropMode === 'raw' ? targetPixels : Math.round(squareSize / zoom);
+        document.getElementById('status-zoom').textContent =
+            t('status-zoom') + ': ' + zoomPct + '% | ' +
+            t('status-selection') + ': ' + cropPx + '×' + cropPx + ' px';
+        if (document.activeElement !== zoomInput) {
+            zoomInput.value = zoomPct;
+        }
+    }
+
+    animId = requestAnimationFrame(render);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Coordinate helpers
+// ═══════════════════════════════════════════════════════════════
+function screenToImage(sx, sy) {
+    return { x: (sx - offsetX) / zoom, y: (sy - offsetY) / zoom };
+}
+
+function fitImage() {
+    if (!image) return;
+    const W = canvas.width, H = canvas.height;
+    const iw = image.naturalWidth, ih = image.naturalHeight;
+    if (!iw || !ih) return;
+    zoom = Math.min(W / iw, H / ih) * 0.85;
+    offsetX = (W - iw * zoom) / 2;
+    offsetY = (H - ih * zoom) / 2;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Event handlers
+// ═══════════════════════════════════════════════════════════════
+canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouseX = e.clientX - rect.left;
+    mouseY = e.clientY - rect.top;
+    mouseInCanvas = true;
+
+    if (dragging) {
+        offsetX = dragStartOX + (mouseX - dragStartX);
+        offsetY = dragStartOY + (mouseY - dragStartY);
+    }
+
+    if (image) {
+        const ic = screenToImage(mouseX, mouseY);
+        document.getElementById('status-coords').textContent =
+            t('status-coords') + ': (' + Math.round(ic.x) + ', ' + Math.round(ic.y) + ')';
+    }
+});
+
+canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 0 && image) {
+        dragging = true;
+        dragStartX = mouseX; dragStartY = mouseY;
+        dragStartOX = offsetX; dragStartOY = offsetY;
+        e.preventDefault();
+    }
+});
+
+window.addEventListener('mouseup', () => { dragging = false; });
+
+canvas.addEventListener('wheel', (e) => {
+    if (!image) return;
+    e.preventDefault();
+    const oldZoom = zoom;
+    const f = e.deltaY > 0 ? 0.9 : 1.1;
+    zoom = Math.max(0.05, Math.min(20, zoom * f));
+    const ix = (mouseX - offsetX) / oldZoom;
+    const iy = (mouseY - offsetY) / oldZoom;
+    offsetX = mouseX - ix * zoom;
+    offsetY = mouseY - iy * zoom;
+}, { passive: false });
+
+canvas.addEventListener('contextmenu', async (e) => {
+    e.preventDefault();
+    if (!image || !imgPath) return;
+    if (!outFolder) {
+        showToast(t('toast-set-output'), 'error');
+        return;
+    }
+    const ic = screenToImage(mouseX, mouseY);
+    const cs = cropMode === 'raw' ? targetPixels : (squareSize / zoom);
+
+    try {
+        const resp = await fetch('/api/crop', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                image_path: imgPath,
+                output_folder: outFolder,
+                crop_x: Math.round(ic.x),
+                crop_y: Math.round(ic.y),
+                crop_size: Math.round(cs),
+                no_resize: cropMode === 'raw'
+            })
+        });
+        const data = await resp.json();
+        if (data.success) {
+            const name = data.saved_path.replace(/\\/g, '/').split('/').pop();
+            showToast(t('toast-saved') + name, 'ok');
+            document.getElementById('status-crop').textContent =
+                t('status-saved') + ': ' + data.saved_path;
+        } else {
+            showToast('❌ ' + (data.error || t('toast-crop-fail')), 'error');
+        }
+    } catch (err) {
+        showToast(t('toast-crop-error'), 'error');
+    }
+});
+
+canvas.addEventListener('mouseleave', () => { mouseInCanvas = false; });
+canvasWrap.addEventListener('dragover', (e) => { e.preventDefault(); });
+canvasWrap.addEventListener('drop', (e) => { e.preventDefault(); });
+
+// ═══════════════════════════════════════════════════════════════
+// Keyboard shortcuts
+// ═══════════════════════════════════════════════════════════════
+window.addEventListener('keydown', (e) => {
+    if (!image || !mouseInCanvas) return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+    const step = 40;
+    switch (e.key) {
+        case '+': case '=':
+            e.preventDefault();
+            zoom = Math.min(20, zoom * 1.1);
+            offsetX = mouseX - (mouseX - offsetX) * 1.1;
+            offsetY = mouseY - (mouseY - offsetY) * 1.1;
+            break;
+        case '-': case '_':
+            e.preventDefault();
+            zoom = Math.max(0.05, zoom / 1.1);
+            offsetX = mouseX - (mouseX - offsetX) / 1.1;
+            offsetY = mouseY - (mouseY - offsetY) / 1.1;
+            break;
+        case 'ArrowUp':    e.preventDefault(); offsetY += step; break;
+        case 'ArrowDown':  e.preventDefault(); offsetY -= step; break;
+        case 'ArrowLeft':  e.preventDefault(); offsetX += step; break;
+        case 'ArrowRight': e.preventDefault(); offsetX -= step; break;
+        case '0': e.preventDefault(); fitImage(); break;
+    }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// Toast notification
+// ═══════════════════════════════════════════════════════════════
+let toastTimer;
+function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.background = type === 'error' ? '#dc3545' : '#10b981';
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Image loading
+// ═══════════════════════════════════════════════════════════════
+function loadImage(path, name) {
+    imgPath = path;
+    const url = '/api/image?path=' + encodeURIComponent(path);
+
+    const placeholder = document.getElementById('placeholder');
+    placeholder.style.display = 'none';
+
+    const img = new Image();
+    img.onload = () => {
+        image = img;
+        fitImage();
+        const zoomPct = Math.round(zoom * 100);
+        document.getElementById('status-zoom').textContent =
+            t('status-zoom') + ': ' + zoomPct + '%';
+        zoomInput.value = zoomPct;
+        document.getElementById('status-crop').textContent = '';
+        document.querySelectorAll('.img-item').forEach(el => {
+            el.classList.toggle('active', el.dataset.path === path);
+        });
+    };
+    img.onerror = () => {
+        showToast(t('toast-img-fail') + name, 'error');
+        placeholder.style.display = 'block';
+        placeholder.innerHTML = '<div class="icon">⚠️</div><div>' + t('img-load-fail') + '</div>';
+    };
+    img.src = url;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// UI controls
+// ═══════════════════════════════════════════════════════════════
+const folderInput = document.getElementById('folder-path');
+const outputInput = document.getElementById('output-path');
+const sizeSlider = document.getElementById('square-size');
+const sizeVal = document.getElementById('size-val');
+const imageList = document.getElementById('image-list');
+
+folderInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') loadFolder();
+});
+document.getElementById('btn-load').addEventListener('click', loadFolder);
+
+document.getElementById('btn-browse').addEventListener('click', async () => {
+    try {
+        const resp = await fetch('/api/browse-folder', { method: 'POST' });
+        const data = await resp.json();
+        if (data.folder) { folderInput.value = data.folder; loadFolder(); }
+    } catch (err) { showToast(t('toast-browse-fail'), 'error'); }
+});
+
+document.getElementById('btn-browse-out').addEventListener('click', async () => {
+    try {
+        const resp = await fetch('/api/browse-output', { method: 'POST' });
+        const data = await resp.json();
+        if (data.folder) { outputInput.value = data.folder; outFolder = data.folder; }
+    } catch (err) { showToast(t('toast-browse-fail'), 'error'); }
+});
+
+outputInput.addEventListener('change', () => { outFolder = outputInput.value.trim(); });
+
+sizeSlider.addEventListener('input', () => {
+    squareSize = parseInt(sizeSlider.value);
+    sizeVal.textContent = squareSize + 'px';
+});
+
+const cropModeSelect = document.getElementById('crop-mode');
+const targetSizeInput = document.getElementById('target-size');
+
+cropModeSelect.addEventListener('change', () => {
+    cropMode = cropModeSelect.value;
+    if (cropMode === 'raw') {
+        sizeSlider.disabled = true;
+        sizeSlider.style.opacity = '0.4';
+        targetSizeInput.style.display = 'inline';
+        sizeVal.textContent = t('locked') + ' ' + targetPixels + 'px';
+    } else {
+        sizeSlider.disabled = false;
+        sizeSlider.style.opacity = '1';
+        targetSizeInput.style.display = 'none';
+        sizeVal.textContent = squareSize + 'px';
+    }
+});
+
+targetSizeInput.addEventListener('change', () => {
+    targetPixels = parseInt(targetSizeInput.value) || 1024;
+    if (cropMode === 'raw') {
+        sizeVal.textContent = t('locked') + ' ' + targetPixels + 'px';
+    }
+});
+
+const zoomInput = document.getElementById('zoom-input');
+zoomInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); applyZoomInput(); }
+});
+zoomInput.addEventListener('blur', () => { applyZoomInput(); });
+
+function applyZoomInput() {
+    const val = parseFloat(zoomInput.value);
+    if (!image || isNaN(val) || val <= 0) return;
+    const newZoom = Math.max(0.05, Math.min(20, val / 100));
+    const cx = canvas.width / 2, cy = canvas.height / 2;
+    const ix = (cx - offsetX) / zoom;
+    const iy = (cy - offsetY) / zoom;
+    zoom = newZoom;
+    offsetX = cx - ix * zoom;
+    offsetY = cy - iy * zoom;
+    zoomInput.value = Math.round(zoom * 100);
+}
+
+async function loadFolder() {
+    const folder = folderInput.value.trim();
+    if (!folder) { showToast(t('toast-enter-folder'), 'error'); return; }
+
+    try {
+        const resp = await fetch('/api/list-images', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ folder })
+        });
+        const data = await resp.json();
+
+        imageList.innerHTML = '';
+        image = null;
+        imgPath = '';
+        document.getElementById('placeholder').style.display = 'block';
+        document.getElementById('placeholder').innerHTML =
+            '<div class="icon">🖼️</div>' +
+            '<div id="placeholder-title">' + t('placeholder-title') + '</div>' +
+            '<div class="hint" id="placeholder-hint">' + t('placeholder-hint') + '</div>';
+
+        if (data.images.length === 0) {
+            imageList.innerHTML = '<div style="padding:12px;color:#666;">' + t('no-images') + '</div>';
+        } else {
+            document.getElementById('sidebar-header').textContent =
+                t('img-list-count') + ' (' + data.images.length + ')';
+            data.images.forEach(img => {
+                const div = document.createElement('div');
+                div.className = 'img-item';
+                div.dataset.path = img.path;
+                div.innerHTML =
+                    '<img class="thumb" src="/api/thumbnail?path=' +
+                    encodeURIComponent(img.path) + '" loading="lazy" />' +
+                    '<div class="info"><div class="fname">' +
+                    escapeHtml(img.name) + '</div></div>';
+                div.addEventListener('click', () => loadImage(img.path, img.name));
+                imageList.appendChild(div);
+            });
+        }
+    } catch (err) {
+        showToast(t('toast-load-fail') + err.message, 'error');
+    }
+}
+
+function escapeHtml(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// Init
+// ═══════════════════════════════════════════════════════════════
+resizeCanvas();
+outFolder = outputInput.value.trim();
+requestAnimationFrame(render);
+
+// Init language (after all event listeners are registered)
+try {
+    const saved = localStorage.getItem('sd-img-tool-lang');
+    if (saved === 'zh' || saved === 'en') {
+        setLang(saved);
+    } else if (navigator.language && navigator.language.startsWith('zh')) {
+        setLang('zh');
+    }
+} catch(e) {
+    console.error('lang init error:', e);
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,28 @@
+[project]
+name = "sd-img-tool"
+version = "0.2.0"
+description = "Browser-based image crop tool for Stable Diffusion workflows. Canvas-powered square selection with pan, zoom, and precise pixel-level cropping."
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [
+    { name = "Charlin Chen" }
+]
+keywords = ["stable-diffusion", "image-crop", "image-tool", "canvas", "flask"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Graphics",
+]
+dependencies = [
+    "flask>=3.0.0",
+    "pillow>=10.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/CharlinChen/image_crop_tool-ccds"
+Repository = "https://github.com/CharlinChen/image_crop_tool-ccds"
+Issues = "https://github.com/CharlinChen/image_crop_tool-ccds/issues"
